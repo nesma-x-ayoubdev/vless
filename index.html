@@ -353,7 +353,7 @@
       <div class="input-shell" id="uuidShell">
         <input id="uuid" class="ltr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
       </div>
-      <div class="field-err" id="uuidErr">Invalid UUID — expected 8-4-4-4-12</div>
+      <div class="field-err" id="uuidErr">UUID is required</div>
       <button class="btn-mini" id="genUuidBtn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
         إنشاء UUID
@@ -482,8 +482,9 @@
   var currentDark = "";
 
   /* ============================================================
-     UUID FORMAT  —  the ONE place that decides what a UUID looks
-     like and how one is generated. Change it here only.
+     UUID FORMAT  —  the ONE place that decides what the «إنشاء
+     UUID» button fills in. Any text is accepted in the field, so
+     this only describes the generated value. Change it here only.
      ============================================================ */
   var UUID_FORMAT = {
     pattern: /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
@@ -512,7 +513,7 @@
       var v2ray = {
         host: cfg.host,
         port: cfg.port,                                  /* JSON number, not a string */
-        uuid: uuidFor(cfg.uuid),
+        uuid: cfg.uuid,                                  /* exactly as typed */
         serverNameIndication: cfg.sni
       };
       if (cfg.transport === "ws") {
@@ -589,12 +590,6 @@
       uuidEl.focus();
       return null;
     }
-    if (!UUID_FORMAT.pattern.test(uuid)) {
-      setError(uuidShell, uuidErr, true);
-      toast("الـ UUID غير صحيح", "err");
-      uuidEl.focus();
-      return null;
-    }
     setError(uuidShell, uuidErr, false);
 
     var port = parseInt(portEl.value, 10);
@@ -622,11 +617,6 @@
     };
   }
 
-  /* a UUID is normalised to lower case; any other pasted id is kept exactly as-is */
-  function uuidFor(u) {
-    return UUID_FORMAT.pattern.test(u) ? u.toLowerCase() : u;
-  }
-
   function linkFrom(cfg) {
     var params = ["encryption=none", "security=tls",
                   "sni=" + encodeURIComponent(cfg.sni), "type=" + cfg.transport];
@@ -636,7 +626,7 @@
     } else {
       params.push("headerType=none");
     }
-    return "vless://" + uuidFor(cfg.uuid) + "@" + cfg.host + ":" + cfg.port +
+    return "vless://" + cfg.uuid + "@" + cfg.host + ":" + cfg.port +
            "?" + params.join("&") + "#" + encodeURIComponent(cfg.name);
   }
 

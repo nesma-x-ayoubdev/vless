@@ -120,6 +120,15 @@
   .input-shell input::placeholder{color:#a79fbb;font-size:.86rem;letter-spacing:0}
   .ltr{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
   .input-shell select{cursor:pointer;appearance:none;padding-left:4px}
+  .input-shell.cfg{align-items:flex-start;padding:10px 12px}
+  .input-shell textarea{
+    flex:1 1 auto;min-width:0;width:100%;
+    background:transparent;border:0;outline:none;resize:vertical;
+    color:var(--ink);font-family:var(--font-en);font-size:.84rem;line-height:1.6;
+    padding:4px 0;min-height:64px;letter-spacing:.2px;
+  }
+  .input-shell textarea::placeholder{color:#a79fbb;font-size:.82rem;letter-spacing:0}
+  .hint{font-size:.73rem;color:var(--ink-soft);margin:7px 2px 0;line-height:1.7}
   .field-err{
     font-family:var(--font-en);font-size:.76rem;color:#e11d48;
     margin:6px 2px 0;display:none;
@@ -355,6 +364,20 @@
       </button>
     </div>
 
+    <!-- Config Message: alternative input for the Dark TUNNEL output.
+         This whole block is one piece; move it to change the placement. -->
+    <div class="field" id="configField">
+      <label for="configMsg" class="en">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Config Message
+      </label>
+      <div class="input-shell cfg" id="configShell">
+        <textarea id="configMsg" class="ltr" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="vless://..."></textarea>
+      </div>
+      <div class="field-err" id="configErr">Not a vless:// config message</div>
+      <p class="hint">عند لصق رسالة إعدادات هنا، تُبنى نتيجة Dark TUNNEL منها بدلًا من الحقلين.</p>
+    </div>
+
     <details class="adv" id="adv">
       <summary>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.37.4.7.75.93"/></svg>
@@ -466,6 +489,7 @@
       result = $("result"), linkBox = $("linkBox"),
       copyBtn = $("copyBtn"), copyLabel = $("copyLabel"),
       genUuidBtn = $("genUuidBtn"),
+      configMsgEl = $("configMsg"), configShell = $("configShell"), configErr = $("configErr"),
       darkResult = $("darkResult"), darkBox = $("darkBox"),
       darkCopyBtn = $("darkCopyBtn"), darkCopyLabel = $("darkCopyLabel"),
       adv = $("adv");
@@ -504,13 +528,13 @@
       var v2ray = {
         host: cfg.host,
         port: cfg.port,                                  /* JSON number, not a string */
-        uuid: cfg.uuid.toLowerCase(),
+        uuid: uuidFor(cfg.uuid),
         serverNameIndication: cfg.sni
       };
       if (cfg.transport === "ws") {
         v2ray.wsPath = cfg.path;
-        /* the app's own sample carries the SNI here, and SNI defaults to the host */
-        v2ray.wsHeaderHost = cfg.sni;
+        /* a pasted config's own ws header host wins; otherwise the SNI, which defaults to the host */
+        v2ray.wsHeaderHost = cfg.wsHeaderHost || cfg.sni;
       }
       var payload = {
         type: "VLESS",
@@ -614,6 +638,11 @@
     };
   }
 
+  /* a UUID is normalised to lower case; any other pasted id is kept exactly as-is */
+  function uuidFor(u) {
+    return UUID_FORMAT.pattern.test(u) ? u.toLowerCase() : u;
+  }
+
   function linkFrom(cfg) {
     var params = ["encryption=none", "security=tls",
                   "sni=" + encodeURIComponent(cfg.sni), "type=" + cfg.transport];
@@ -623,8 +652,64 @@
     } else {
       params.push("headerType=none");
     }
-    return "vless://" + cfg.uuid.toLowerCase() + "@" + cfg.host + ":" + cfg.port +
+    return "vless://" + uuidFor(cfg.uuid) + "@" + cfg.host + ":" + cfg.port +
            "?" + params.join("&") + "#" + encodeURIComponent(cfg.name);
+  }
+
+  /* ---------- Config Message (alternative input for Dark TUNNEL) ---------- */
+  function parseConfigMessage(raw) {
+    var text = (raw || "").trim();
+    if (!text) return null;
+    var m = text.match(/vless:\/\/\S+/i);
+    if (!m) return "invalid";
+    var url;
+    try { url = new URL(m[0]); } catch (e) { return "invalid"; }
+    if (url.protocol !== "vless:") return "invalid";
+
+    var uuid = "";
+    try { uuid = decodeURIComponent(url.username || ""); } catch (e) { uuid = url.username || ""; }
+    var host = url.hostname;
+    if (!uuid || !host) return "invalid";
+
+    var port = parseInt(url.port, 10);
+    if (!port || port < 1 || port > 65535) port = 443;
+
+    var p = url.searchParams;
+    var transport = (p.get("type") || "ws").toLowerCase();
+    var sni = p.get("sni") || host;
+    var path = p.get("path") || "/";
+    if (path.charAt(0) !== "/") path = "/" + path;
+
+    var name = "";
+    try { name = decodeURIComponent((url.hash || "").slice(1)); } catch (e) { name = (url.hash || "").slice(1); }
+
+    return {
+      uuid: uuid,
+      host: host,
+      port: port,
+      transport: transport,
+      sni: sni,
+      path: path,
+      wsHeaderHost: p.get("host") || sni,
+      name: name || host,
+      fromMessage: true
+    };
+  }
+
+  function configSource() {
+    if (!(configMsgEl.value || "").trim()) {
+      setError(configShell, configErr, false);
+      return buildConfig();
+    }
+    var parsed = parseConfigMessage(configMsgEl.value);
+    if (parsed === "invalid") {
+      setError(configShell, configErr, true);
+      toast("رسالة الإعدادات غير صحيحة", "err");
+      configMsgEl.focus();
+      return null;
+    }
+    setError(configShell, configErr, false);
+    return parsed;
   }
 
   /* ---------- actions ---------- */
@@ -684,7 +769,7 @@
   }
 
   function createDark() {
-    var cfg = buildConfig();
+    var cfg = configSource();
     if (!cfg) return;
     var link = linkFrom(cfg);
     currentLink = link;
@@ -742,6 +827,8 @@
     transportEl.value = "ws";
     sniEl.value = "";
     remarkEl.value = "";
+    configMsgEl.value = "";
+    setError(configShell, configErr, false);
     adv.open = false;
     setError(hostShell, hostErr, false);
     setError(uuidShell, uuidErr, false);
@@ -763,6 +850,10 @@
   darkCopyBtn.addEventListener("click", copyDark);
   $("clearBtn").addEventListener("click", clearAll);
   $("clearBtn2").addEventListener("click", clearAll);
+
+  configMsgEl.addEventListener("input", function () {
+    setError(configShell, configErr, false);
+  });
 
   [hostEl, uuidEl].forEach(function (el) {
     el.addEventListener("input", function () {

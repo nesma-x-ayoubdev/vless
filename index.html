@@ -222,6 +222,24 @@
     background:linear-gradient(115deg,#12b981,#0e9f6e);
     box-shadow:0 10px 24px rgba(18,185,129,.34);
   }
+  .btn-dark{
+    color:#fff;
+    background:linear-gradient(115deg,#1f2937,#3b2f63 55%,#111827);
+    box-shadow:0 12px 28px rgba(31,41,55,.28), 0 0 0 3px rgba(34,224,106,.20), inset 0 1px 0 rgba(255,255,255,.20);
+    font-family:var(--font-en);
+    letter-spacing:.4px;
+  }
+  .btn-copy-blue{
+    color:#fff;
+    background:linear-gradient(115deg,#2f7cf6,#1d4ed8);
+    box-shadow:0 10px 24px rgba(47,124,246,.30), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .btn-copy-blue.done{background:linear-gradient(115deg,#12b981,#0e9f6e);box-shadow:0 10px 24px rgba(18,185,129,.30)}
+  .result-head .tick.blue{background:var(--blue-soft);color:#1d4ed8}
+  .badge.dark{color:#1d4ed8;background:var(--blue-soft);border-color:rgba(47,124,246,.45)}
+  .link-box.dark{border-color:var(--blue-soft);background:#f7fbff}
+  .result-actions.one{grid-template-columns:1fr}
+  .result-head .t.en{font-family:var(--font-en);letter-spacing:.6px}
 
   /* note */
   .note{
@@ -280,11 +298,11 @@
   .btn-mini svg{width:15px;height:15px;flex:0 0 15px}
   .btn-mini:hover{box-shadow:0 6px 16px rgba(47,124,246,.16)}
 
-  /* action row: the create-vless action (a second action can be added here) */
-  .action-row{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
+  /* action row: إنشاء الرابط | Dark TUNNEL */
+  .action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
   .action-row .btn{margin-top:0;font-size:.86rem;padding:0 8px;line-height:1.35;text-align:center}
 
-  @media (max-width:400px){
+  @media (max-width:340px){
     .action-row{grid-template-columns:1fr}
   }
   @media (max-width:360px){
@@ -377,7 +395,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         إنشاء الرابط
       </button>
-      <!-- second action (if approved) goes here, inside .action-row -->
+      <button class="btn btn-dark" id="darkBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        Dark TUNNEL
+      </button>
     </div>
   </div>
 
@@ -398,6 +419,23 @@
       <button class="btn btn-ghost" id="clearBtn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
         مسح السجل
+      </button>
+    </div>
+  </div>
+
+  <div class="card result" id="darkResult">
+    <div class="result-head">
+      <span class="tick blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
+      <span class="t en">Dark TUNNEL</span>
+      <span class="badge dark en">BASE64</span>
+    </div>
+    <div class="link-box dark" id="darkBox" dir="ltr"></div>
+    <div class="result-actions one">
+      <button class="btn btn-copy-blue" id="darkCopyBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span id="darkCopyLabel">نسخ النتيجة</span>
       </button>
     </div>
   </div>
@@ -428,9 +466,12 @@
       result = $("result"), linkBox = $("linkBox"),
       copyBtn = $("copyBtn"), copyLabel = $("copyLabel"),
       genUuidBtn = $("genUuidBtn"),
+      darkResult = $("darkResult"), darkBox = $("darkBox"),
+      darkCopyBtn = $("darkCopyBtn"), darkCopyLabel = $("darkCopyLabel"),
       adv = $("adv");
 
   var currentLink = "";
+  var currentDark = "";
 
   /* ============================================================
      UUID FORMAT  —  the ONE place that decides what a UUID looks
@@ -452,6 +493,46 @@
              h.slice(16, 20) + "-" + h.slice(20);
     }
   };
+
+  /* ============================================================
+     DARK TUNNEL  —  the ONE place that builds the darktunnel://
+     string: the JSON shape, its key order and the base64 encoding
+     all live here. Change the format here only.
+     ============================================================ */
+  var DARK_TUNNEL = {
+    build: function (cfg) {
+      var v2ray = {
+        host: cfg.host,
+        port: cfg.port,                                  /* JSON number, not a string */
+        uuid: cfg.uuid.toLowerCase(),
+        serverNameIndication: cfg.sni
+      };
+      if (cfg.transport === "ws") {
+        v2ray.wsPath = cfg.path;
+        /* the app's own sample carries the SNI here, and SNI defaults to the host */
+        v2ray.wsHeaderHost = cfg.sni;
+      }
+      var payload = {
+        type: "VLESS",
+        name: cfg.name,
+        vlessTunnelConfig: { v2rayConfig: v2ray }
+      };
+      /* non-ASCII stays literal so the bytes match what the app produces */
+      return "darktunnel://" + base64Utf8(JSON.stringify(payload));
+    }
+  };
+
+  function base64Utf8(str) {
+    var binary;
+    if (window.TextEncoder) {
+      var bytes = new TextEncoder().encode(str);
+      binary = "";
+      for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    } else {
+      binary = unescape(encodeURIComponent(str));
+    }
+    return btoa(binary);                                 /* standard base64, with padding */
+  }
 
   function toast(msg, type) {
     type = type || "info";
@@ -482,7 +563,7 @@
     errEl.classList.toggle("show", !!on);
   }
 
-  function buildLink() {
+  function buildConfig() {
     var host = cleanHost(hostEl.value);
     var uuid = uuidEl.value.trim();
 
@@ -522,22 +603,35 @@
 
     var remark = (remarkEl.value || "").trim() || host;
 
-    var params = ["encryption=none", "security=tls", "sni=" + encodeURIComponent(sni), "type=" + transport];
-    if (transport === "ws") {
-      params.push("host=" + encodeURIComponent(host));
-      params.push("path=" + encodeURIComponent(rawPath));
+    return {
+      uuid: uuid,
+      host: host,
+      port: port,
+      transport: transport,
+      sni: sni,
+      path: rawPath,
+      name: remark
+    };
+  }
+
+  function linkFrom(cfg) {
+    var params = ["encryption=none", "security=tls",
+                  "sni=" + encodeURIComponent(cfg.sni), "type=" + cfg.transport];
+    if (cfg.transport === "ws") {
+      params.push("host=" + encodeURIComponent(cfg.host));
+      params.push("path=" + encodeURIComponent(cfg.path));
     } else {
       params.push("headerType=none");
     }
-
-    return "vless://" + uuid.toLowerCase() + "@" + host + ":" + port +
-           "?" + params.join("&") + "#" + encodeURIComponent(remark);
+    return "vless://" + cfg.uuid.toLowerCase() + "@" + cfg.host + ":" + cfg.port +
+           "?" + params.join("&") + "#" + encodeURIComponent(cfg.name);
   }
 
   /* ---------- actions ---------- */
   function create() {
-    var link = buildLink();
-    if (!link) return;
+    var cfg = buildConfig();
+    if (!cfg) return;
+    var link = linkFrom(cfg);
     currentLink = link;
     linkBox.textContent = link;
     result.classList.add("show");
@@ -589,6 +683,47 @@
     });
   }
 
+  function createDark() {
+    var cfg = buildConfig();
+    if (!cfg) return;
+    var link = linkFrom(cfg);
+    currentLink = link;
+    linkBox.textContent = link;
+    result.classList.add("show");
+
+    var out;
+    try {
+      out = DARK_TUNNEL.build(cfg);
+    } catch (e) {
+      toast("تعذر إنشاء نتيجة Dark TUNNEL", "err");
+      return;
+    }
+    currentDark = out;
+    darkBox.textContent = out;
+    darkResult.classList.add("show");
+    darkCopyBtn.classList.remove("done");
+    darkCopyLabel.textContent = "نسخ النتيجة";
+    toast("تم إنشاء Dark TUNNEL", "ok");
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      setTimeout(function () {
+        darkResult.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+    }
+  }
+
+  function copyDark() {
+    if (!currentDark) { toast("لا يوجد شيء لنسخه", "err"); return; }
+    writeClipboard(currentDark, function () {
+      darkCopyBtn.classList.add("done");
+      darkCopyLabel.textContent = "تم النسخ";
+      toast("تم نسخ النتيجة", "ok");
+      setTimeout(function () {
+        darkCopyBtn.classList.remove("done");
+        darkCopyLabel.textContent = "نسخ النتيجة";
+      }, 1900);
+    });
+  }
+
   function generateUuid() {
     var value = UUID_FORMAT.generate();
     uuidEl.value = value;
@@ -612,13 +747,20 @@
     setError(uuidShell, uuidErr, false);
     copyBtn.classList.remove("done");
     copyLabel.textContent = "نسخ الرابط";
+    currentDark = "";
+    darkBox.textContent = "";
+    darkResult.classList.remove("show");
+    darkCopyBtn.classList.remove("done");
+    darkCopyLabel.textContent = "نسخ النتيجة";
     toast("تم مسح السجل", "info");
     try { hostEl.focus({ preventScroll: true }); } catch (e) { hostEl.focus(); }
   }
 
   $("createBtn").addEventListener("click", create);
+  $("darkBtn").addEventListener("click", createDark);
   genUuidBtn.addEventListener("click", generateUuid);
   copyBtn.addEventListener("click", copy);
+  darkCopyBtn.addEventListener("click", copyDark);
   $("clearBtn").addEventListener("click", clearAll);
   $("clearBtn2").addEventListener("click", clearAll);
 

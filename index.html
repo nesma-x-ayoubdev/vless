@@ -212,7 +212,6 @@
   }
   .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
   .result-actions .btn{margin-top:0;min-height:48px;font-size:.9rem}
-  .result-actions.one{grid-template-columns:1fr}
   .btn-copy{
     color:#06331c;
     background:linear-gradient(115deg,#39ff9c,var(--green) 70%);
@@ -281,23 +280,9 @@
   .btn-mini svg{width:15px;height:15px;flex:0 0 15px}
   .btn-mini:hover{box-shadow:0 6px 16px rgba(47,124,246,.16)}
 
-  /* action row: create vless | create dark tunnel */
-  .action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  /* action row: the create-vless action (a second action can be added here) */
+  .action-row{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
   .action-row .btn{margin-top:0;font-size:.86rem;padding:0 8px;line-height:1.35;text-align:center}
-  .btn-dark{
-    color:#fff;
-    background:linear-gradient(115deg,#1f2937,#3b2f63 55%,#111827);
-    box-shadow:0 12px 28px rgba(31,41,55,.30), 0 0 0 3px rgba(34,224,106,.18), inset 0 1px 0 rgba(255,255,255,.22);
-  }
-  .btn-copy-blue{
-    color:#fff;
-    background:linear-gradient(115deg,#2f7cf6,#1d4ed8);
-    box-shadow:0 10px 24px rgba(47,124,246,.30), inset 0 1px 0 rgba(255,255,255,.35);
-  }
-  .btn-copy-blue.done{background:linear-gradient(115deg,#12b981,#0e9f6e);box-shadow:0 10px 24px rgba(18,185,129,.30)}
-  .result-head .tick.blue{background:var(--blue-soft);color:#1d4ed8}
-  .badge.dark{color:#1d4ed8;background:var(--blue-soft);border-color:rgba(47,124,246,.45)}
-  .link-box.dark{border-color:var(--blue-soft);background:#f7fbff}
 
   @media (max-width:400px){
     .action-row{grid-template-columns:1fr}
@@ -392,10 +377,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         إنشاء الرابط
       </button>
-      <button class="btn btn-dark" id="darkBtn" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-        إنشاء سيرفر دارك تونل
-      </button>
+      <!-- second action (if approved) goes here, inside .action-row -->
     </div>
   </div>
 
@@ -416,23 +398,6 @@
       <button class="btn btn-ghost" id="clearBtn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
         مسح السجل
-      </button>
-    </div>
-  </div>
-
-  <div class="card result" id="darkResult">
-    <div class="result-head">
-      <span class="tick blue">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-      </span>
-      <span class="t">سيرفر دارك تونل</span>
-      <span class="badge dark en">BASE64</span>
-    </div>
-    <div class="link-box dark" id="darkBox" dir="ltr"></div>
-    <div class="result-actions one">
-      <button class="btn btn-copy-blue" id="darkCopyBtn" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        <span id="darkCopyLabel">نسخ النتيجة</span>
       </button>
     </div>
   </div>
@@ -462,13 +427,10 @@
       hostErr = $("hostErr"), uuidErr = $("uuidErr"),
       result = $("result"), linkBox = $("linkBox"),
       copyBtn = $("copyBtn"), copyLabel = $("copyLabel"),
-      darkResult = $("darkResult"), darkBox = $("darkBox"),
-      darkCopyBtn = $("darkCopyBtn"), darkCopyLabel = $("darkCopyLabel"),
       genUuidBtn = $("genUuidBtn"),
       adv = $("adv");
 
   var currentLink = "";
-  var currentDark = "";
 
   /* ============================================================
      UUID FORMAT  —  the ONE place that decides what a UUID looks
@@ -491,31 +453,6 @@
     }
   };
 
-  /* ============================================================
-     DARK TUNNEL  —  the ONE place that decides how the vless
-     link becomes the Dark Tunnel result. Change it here only.
-     Default: base64 of the link's UTF-8 bytes.
-     ============================================================ */
-  var DARK_TUNNEL = {
-    encode: function (link) {
-      var binary;
-      if (window.TextEncoder) {
-        var bytes = new TextEncoder().encode(link);
-        binary = "";
-        for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-      } else {
-        binary = unescape(encodeURIComponent(link));
-      }
-      return btoa(binary);
-    }
-  };
-
-  /* ---------- toasts (top of screen) ---------- */
-  var ICONS = {
-    ok: '<polyline points="20 6 9 17 4 12"/>',
-    err: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
-    info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
-  };
   function toast(msg, type) {
     type = type || "info";
     var box = $("toasts");
@@ -652,52 +589,11 @@
     });
   }
 
-  function createDark() {
-    var link = buildLink();
-    if (!link) return;
-    currentLink = link;
-    linkBox.textContent = link;
-    result.classList.add("show");
-
-    var encoded;
-    try {
-      encoded = DARK_TUNNEL.encode(link);
-    } catch (e) {
-      toast("تعذر إنشاء النتيجة", "err");
-      return;
-    }
-    currentDark = encoded;
-    darkBox.textContent = encoded;
-    darkResult.classList.add("show");
-    darkCopyBtn.classList.remove("done");
-    darkCopyLabel.textContent = "نسخ النتيجة";
-    toast("تم إنشاء سيرفر دارك تونل", "ok");
-    if (window.matchMedia("(max-width: 640px)").matches) {
-      setTimeout(function () {
-        darkResult.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 60);
-    }
-  }
-
   function generateUuid() {
     var value = UUID_FORMAT.generate();
     uuidEl.value = value;
     setError(uuidShell, uuidErr, false);
     toast("تم إنشاء UUID", "ok");
-  }
-
-  function copyDark() {
-    if (!currentDark) { toast("لا يوجد شيء لنسخه", "err"); return; }
-    var done = function () {
-      darkCopyBtn.classList.add("done");
-      darkCopyLabel.textContent = "تم النسخ";
-      toast("تم نسخ النتيجة", "ok");
-      setTimeout(function () {
-        darkCopyBtn.classList.remove("done");
-        darkCopyLabel.textContent = "نسخ النتيجة";
-      }, 1900);
-    };
-    writeClipboard(currentDark, done);
   }
 
   function clearAll() {
@@ -716,20 +612,13 @@
     setError(uuidShell, uuidErr, false);
     copyBtn.classList.remove("done");
     copyLabel.textContent = "نسخ الرابط";
-    currentDark = "";
-    darkBox.textContent = "";
-    darkResult.classList.remove("show");
-    darkCopyBtn.classList.remove("done");
-    darkCopyLabel.textContent = "نسخ النتيجة";
     toast("تم مسح السجل", "info");
     try { hostEl.focus({ preventScroll: true }); } catch (e) { hostEl.focus(); }
   }
 
   $("createBtn").addEventListener("click", create);
-  $("darkBtn").addEventListener("click", createDark);
   genUuidBtn.addEventListener("click", generateUuid);
   copyBtn.addEventListener("click", copy);
-  darkCopyBtn.addEventListener("click", copyDark);
   $("clearBtn").addEventListener("click", clearAll);
   $("clearBtn2").addEventListener("click", clearAll);
 

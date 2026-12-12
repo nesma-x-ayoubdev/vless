@@ -647,7 +647,7 @@
     var params = ["encryption=none", "security=tls",
                   "sni=" + encodeURIComponent(cfg.sni), "type=" + cfg.transport];
     if (cfg.transport === "ws") {
-      params.push("host=" + encodeURIComponent(cfg.host));
+      params.push("host=" + encodeURIComponent(cfg.wsHeaderHost || cfg.host));
       params.push("path=" + encodeURIComponent(cfg.path));
     } else {
       params.push("headerType=none");
@@ -692,7 +692,8 @@
       path: path,
       wsHeaderHost: p.get("host") || sni,
       name: name || host,
-      fromMessage: true
+      fromMessage: true,
+      linkText: m[0]                                   /* shown back exactly as pasted */
     };
   }
 
@@ -771,7 +772,7 @@
   function createDark() {
     var cfg = configSource();
     if (!cfg) return;
-    var link = linkFrom(cfg);
+    var link = cfg.linkText || linkFrom(cfg);
     currentLink = link;
     linkBox.textContent = link;
     result.classList.add("show");
